@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Frete</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            background-color: #f0f4f8;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            align-items: flex-start;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 500px;
+        }
+
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 22px;
+        }
+
+        .grupo-campo {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            color: #34495e;
+            font-weight: 500;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #bdc3c7;
+            border-radius: 8px;
+            font-size: 15px;
+            transition: border 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-top: 5px;
+        }
+
+        button:hover {
+            background-color: #219653;
+        }
+
+        /* Efeito de carregamento */
+        .carregando {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+            color: #7f8c8d;
+            font-weight: 500;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: girar 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes girar {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Resultados */
+        .resultados {
+            display: none;
+            margin-top: 25px;
+        }
+
+        .resultados h2 {
+            color: #2c3e50;
+            font-size: 18px;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+
+        .opcao-frete {
+            background-color: #f8f9fa;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border-left: 4px solid #3498db;
+            transition: transform 0.2s;
+        }
+
+        .opcao-frete:hover {
+            transform: translateX(5px);
+        }
+
+        .nome-transporte {
+            font-weight: 700;
+            color: #2c3e50;
+            font-size: 17px;
+            margin-bottom: 5px;
+        }
+
+        .valor-frete {
+            font-size: 20px;
+            font-weight: 700;
+            color: #27ae60;
+            margin: 8px 0;
+        }
+
+        .prazo {
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Calculadora de Frete</h1>
+
+        <div class="grupo-campo">
+            <label for="cepDestino">CEP de Destino (apenas números)</label>
+            <input type="text" id="cepDestino" placeholder="Ex: 65900000" maxlength="8">
+        </div>
+
+        <button onclick="calcularFrete()">Procurar pelo Frete</button>
+
+        <!-- Efeito de carregamento -->
+        <div class="carregando" id="carregando">
+            <div class="spinner"></div>
+            <p>Calculando as opções...</p>
+        </div>
+
+        <!-- Resultados -->
+        <div class="resultados" id="resultados">
+            <h2>Opções de Frete Encontradas</h2>
+
+            <div class="opcao-frete">
+                <div class="nome-transporte">Correios PAC</div>
+                <div class="valor-frete" id="valor1"></div>
+                <div class="prazo" id="prazo1"></div>
+            </div>
+
+            <div class="opcao-frete">
+                <div class="nome-transporte">Loggi</div>
+                <div class="valor-frete" id="valor2"></div>
+                <div class="prazo" id="prazo2"></div>
+            </div>
+
+            <div class="opcao-frete">
+                <div class="nome-transporte">Jadlog</div>
+                <div class="valor-frete" id="valor3"></div>
+                <div class="prazo" id="prazo3"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function calcularFrete() {
+            // CEP DE ORIGEM FIXO (não precisa mudar mais!)
+            const cepOrigemFixo = "37832724";
+            const cepDestino = document.getElementById('cepDestino').value.trim();
+            // Peso padrão de 1kg — altere aqui se precisar de outro valor
+            const pesoPadrao = 1;
+
+            // Validação
+            if (cepDestino.length !== 8) {
+                alert('Digite o CEP de destino com 8 números, sem traço ou pontos!');
+                return;
+            }
+
+            document.getElementById('carregando').style.display = 'block';
+            document.getElementById('resultados').style.display = 'none';
+
+            try {
+                // Chama a função segura da Netlify
+                const resposta = await fetch("/.netlify/functions/cotacao", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ 
+                        cepOrigem: cepOrigemFixo, 
+                        cepDestino: cepDestino, 
+                        peso: pesoPadrao 
+                    })
+                });
+
+                const dados = await resposta.json();
+                if (dados.erro) throw new Error(dados.erro);
+
+                // Organiza os resultados
+                const servicos = {
+                    1: { nome: "Correios PAC", valor: "", prazo: "" },
+                    2: { nome: "Loggi", valor: "", prazo: "" },
+                    3: { nome: "Jadlog", valor: "", prazo: "" }
+                };
+
+                dados.forEach(item => {
+                    if (servicos[item.id]) {
+                        servicos[item.id].valor = `R$ ${parseFloat(item.price).toFixed(2)}`;
+                        servicos[item.id].prazo = `${item.delivery_time} a ${item.delivery_time + 2} dias úteis`;
+                    }
+                });
+
+                // Exibe os valores
+                document.getElementById('valor1').textContent = servicos[1].valor || "Indisponível";
+                document.getElementById('prazo1').textContent = servicos[1].prazo || "Sem prazo";
+                document.getElementById('valor2').textContent = servicos[2].valor || "Indisponível";
+                document.getElementById('prazo2').textContent = servicos[2].prazo || "Sem prazo";
+                document.getElementById('valor3').textContent = servicos[3].valor || "Indisponível";
+                document.getElementById('prazo3').textContent = servicos[3].prazo || "Sem prazo";
+
+            } catch (erro) {
+                alert("Erro ao buscar frete: " + erro.message);
+            } finally {
+                document.getElementById('carregando').style.display = 'none';
+                document.getElementById('resultados').style.display = 'block';
+            }
+        }
+    </script>
+</body>
+</html>
